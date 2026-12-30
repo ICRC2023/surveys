@@ -33,7 +33,9 @@ task docs:serve
 - **`docs/`** - titanite framework docs (Zensical, `zensical.toml`)
 - **`reports/`** - ICRC2023 survey-results reports (Quarto, `reports/_quarto.yml`)
 - **`notebooks/`** - Development and analysis Jupyter Notebooks
-- **`Taskfile.yml`** - Task automation for common operations
+- **`Taskfile.yml`** - Task automation for common operations. The project's own tasks live here.
+- **`templates/`** - Shared tasks and templates from doks (`Taskfile.yml`, `tasks/*.yml`, `release.md`, `technote.md`). Managed by doks: do not edit these files here; change project settings and tasks in the root `Taskfile.yml`.
+- **`.claude/skills/`** - Claude Code skills (`repo-status`, `deps-update`, `docs-sync`, `template-sync`), from doks.
 - **`pyproject.toml`**, **`uv.lock`** - Dependency management
 
 ## Architecture
@@ -226,7 +228,7 @@ All commits are automatically checked for:
 - **Large files** - Blocked if > 500KB
 - **Secret detection** - Private keys detected
 - **Ruff linting** - Auto-fix enabled
-- **Conventional commits** - Enforced via commitizen
+- **Conventional commits** - Checked by commitizen in the `commit-msg` hook (installed by `task pre-commit:setup`)
 
 Run manually:
 ```bash
@@ -282,12 +284,18 @@ Two independent sites:
 CI (`static.yml`) deploys both to `https://www.icrc2023.org/surveys/` —
 reports at the root, the framework docs under `/titanite/`.
 
-### Jupyter Notebooks
+### Notebooks (Marimo)
 
-Development notebooks are organized by purpose:
-- **Module Development**: `00_config.ipynb`, `01_preprocess.ipynb`, `03_crosstab.ipynb`
-- **Analysis**: `10_quick_summary.ipynb`, `30_comments.ipynb`
-- **Question-specific**: `q02_gender.ipynb`, `q13_gender_ratio.ipynb`, etc.
+Analysis notebooks use Marimo (`.py` files), run through the `nb:*` tasks:
+
+```bash
+task nb:edit -- notebooks/analysis/q02_gender.py   # Edit
+task nb:run -- notebooks/analysis/q02_gender.py    # Run as an app
+task nb:export                                      # Export to static HTML
+```
+
+- **`notebooks/analysis/`** - Question-specific analysis (`q02_gender`, `q13_gender_ratio`, `10_quick_summary`, `30_comments`, etc.). Target format: Marimo `.py`. Note: the current files are still `.ipynb`; they are converted to `.py` before the `nb:*` tasks can use them.
+- **`notebooks/development/`** - Module development (`00_config`, `01_preprocess`, `03_crosstab`, `04_chi2_test`, `06_cluster`, etc.). Target format: Marimo `.py`, the same as `notebooks/analysis/`. These are still `.ipynb` for now.
 
 ## Development Workflow
 
@@ -318,7 +326,7 @@ git push origin <new-branch-name>
 # After PR merge, clean up
 cd ../../surveys
 git fetch --prune
-git pull
+git pull --ff-only
 git worktree remove ../worktrees/<directory_name>
 ```
 
@@ -338,8 +346,8 @@ task env:setup
 # ... implement fix/feature ...
 task test && task format && task pre-commit
 
-# Create PR referencing the issue
-gh pr create --title "fix: <description>" --body "Closes #<issue-number>"
+# Create PR referencing the issue (title follows the Conventional Commits type(scope) form)
+gh pr create --title "fix(<scope>): <description>" --body "Closes #<issue-number>"
 
 # Clean up after merge (see worktree workflow above)
 ```
@@ -372,7 +380,7 @@ git push origin update-packages
 # Clean up after PR merge
 cd ../../surveys
 git fetch --prune
-git pull
+git pull --ff-only
 git worktree remove ../worktrees/update-packages
 ```
 
@@ -476,6 +484,8 @@ uv run pytest --cov=titanite tests/
 - Always use `uv run` for command execution to ensure correct Python environment
 - Commands typically run from `sandbox/` directory where `config.toml` is located
 - Use `task` commands instead of manual workflows for consistency
+- `task docs:build` fails with "mkdocstrings plugin is enabled, but mkdocstrings is not installed" if the `docs` group is missing. `uv run` does not install it by default. Run `task deps:setup` first.
+- `task pre-commit:setup` writes hooks to the shared `.git/hooks`. Worktrees and the main checkout use the same hooks, so they apply everywhere.
 - Pre-commit hooks run automatically - commit may fail until issues are fixed
   - Run `task pre-commit` locally before pushing to catch issues early
 - Plugin format is `plugins.package.ClassName` (e.g., `plugins.icrc2023.ICRC2023Schema`)
