@@ -330,7 +330,7 @@ Releases follow semantic versioning:
 
 ```bash
 # Check what needs updating
-task deps:check
+task deps:outdated
 
 # Update if needed
 task deps:update
@@ -428,7 +428,7 @@ task docs:build         # Build docs
 
 # Utilities
 task version            # Check version
-task deps:check         # Check outdated packages
+task deps:outdated      # Check outdated packages
 task deps:update        # Update dependencies
 ```
 
