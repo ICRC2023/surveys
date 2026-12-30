@@ -256,7 +256,7 @@ task reports:render     # Render the survey-results reports (Quarto)
 task reports:preview    # Preview the survey-results reports
 
 # Dependencies
-task deps:check         # Check for outdated packages
+task deps:outdated      # Check for outdated packages
 task deps:update        # Update all dependencies
 
 # CLI
@@ -360,7 +360,7 @@ git worktree add ../worktrees/update-packages -b update-packages
 cd ../worktrees/update-packages
 
 # Update and test
-task deps:check        # Check outdated packages
+task deps:outdated     # Check outdated packages
 task deps:update       # Update all dependencies
 task test              # Verify tests pass
 
@@ -384,16 +384,19 @@ The project uses semantic versioning with commitizen:
 # Check version
 task version
 
-# Bump version (auto-detect from commits)
-uv run cz bump --changelog --check-consistency
-
-# Push tags
-git push origin --tags
+# Release procedure (run in order, each step after the previous succeeds)
+task bump:check                       # Preview the next version
+task bump:auto                        # Bump (or bump:patch / bump:minor / bump:major)
+task docs:release -- X.Y.Z            # Scaffold docs/releases/vX.Y.Z.md, then fill it in
+task push:tags                        # Push commits and tags
+task gh:release -- X.Y.Z              # Create the GitHub release from the release note
 
 # Version files are automatically updated:
 # - pyproject.toml:version
 # - titanite/__init__.py:__version__
 ```
+
+`push:release` (GitLab, from the shared tasks) is not used in this project; use `gh:release`.
 
 ## Code Style and Conventions
 

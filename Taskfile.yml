@@ -1,221 +1,28 @@
+# yaml-language-server: $schema=https://taskfile.dev/schema.json
 # https://taskfile.dev
 
-version: "3"
+# Entry point. Shared tasks are defined in templates/Taskfile.yml and
+# templates/tasks/, which come from doks: keep those files unedited and put project settings and tasks here.
+#
+# `flatten: true` keeps task names unprefixed (`task docs:build`, not
+# `task shared:docs:build`). It also means a task defined here with the same
+# name as a shared one is an error, not an override.
 
-vars:
-  GREETING: "🔬 Titanite - Survey Analysis Tool"
-  PYTHON_VERSION: "3.11"
+version: '3'
+
+includes:
+  shared:
+    taskfile: ./templates/Taskfile.yml
+    flatten: true
+    vars:
+      PROJECT_NAME: "Titanite"
+      # Set to "v" if release notes and GitLab releases are named vX.Y.Z.
+      RELEASE_PREFIX: "v"
 
 tasks:
-  default:
-    desc: List available tasks
-    cmds:
-      - echo "{{.GREETING}}"
-      - echo ""
-      - echo "📋 Available tasks:"
-      - task --list
-    silent: true
-
   # ============================================================================
-  # Development Environment - Setup and teardown
+  # Testing and code quality
   # ============================================================================
-
-  code:
-    desc: Start VS Code
-    cmds:
-      - uv run code .
-
-  env:setup:
-    desc: Set up development environment
-    cmds:
-      - task: deps:setup
-      - task: pre-commit:setup
-
-  env:clean:
-    desc: Remove .venv and caches
-    cmds:
-      - rm -rf .venv __pycache__ .pytest_cache .ruff_cache
-
-  # ============================================================================
-  # Dependency management tasks - Update and check dependencies
-  # ============================================================================
-
-  deps:setup:
-    desc: Install dependencies
-    cmds:
-      - uv sync --all-groups
-
-  deps:outdated:
-    desc: List outdated direct dependencies
-    cmds:
-      - uv tree --outdated --depth 1
-
-  deps:update:
-    desc: Update dependencies
-    cmds:
-      - uv sync --upgrade --all-groups
-
-  deps:audit:
-    desc: Check for security vulnerabilities in dependencies
-    cmds:
-      - uv audit --preview-features audit-command
-
-  # ============================================================================
-  # Git management tasks - Manage Git
-  # ============================================================================
-
-  status:
-    desc: Show git status.
-    cmds:
-      - git status --short --branch
-    silent: true
-
-  log:
-    desc: Show commit history (last 20 commits)
-    cmds:
-      - git log --oneline --graph --decorate -n 20
-
-  log:last-tag:
-    desc: Show commits since the last tag
-    vars:
-      LAST_TAG:
-        sh: git describe --tags --abbrev=0
-    preconditions:
-      - sh: "git describe --tags --abbrev=0 >/dev/null 2>&1"
-        msg: "No tags found"
-    cmds:
-      - git log {{.LAST_TAG}}..HEAD --oneline --graph --decorate
-
-  diff:
-    desc: Show unstaged changes
-    cmds:
-      - git diff
-    silent: true
-
-  diff:staged:
-    desc: Show staged changes
-    cmds:
-      - git diff --cached
-    silent: true
-
-  diff:last-tag:
-    desc: Show all changes since the last tag
-    vars:
-      LAST_TAG:
-        sh: git describe --tags --abbrev=0
-    preconditions:
-      - sh: "git describe --tags --abbrev=0 >/dev/null 2>&1"
-        msg: "No tags found"
-    cmds:
-      - git diff {{.LAST_TAG}}..HEAD
-    silent: true
-
-  push:
-    desc: Push commits to remote
-    cmds:
-      - git push origin HEAD
-
-  push:tags:
-    desc: Push commits and tags to remote.
-    cmds:
-      - git push origin HEAD --tags
-
-  # Release procedure:
-  #   0. task bump:check
-  #   1. task bump:patch / bump:minor / bump:major  (ask user before running)
-  #   2. task push:tags
-  #   3. task docs:release -- X.Y.Z  (create and fill in release notes)
-  #     - Fill in the release note in English
-  #     - Update zensical docs navigation
-  #     - Commit the changes
-  #   4. task push:release -- X.Y.Z (Upload the new release note to remote
-  push:release:
-    desc: "Create a GitHub release with release notes (Usage: task push:release -- X.Y.Z)"
-    requires:
-      vars: [CLI_ARGS]
-    vars:
-      VERSION: "{{.CLI_ARGS}}"
-      SOURCE: "docs/releases/v{{.CLI_ARGS}}.md"
-    preconditions:
-      - sh: '[ -n "{{.CLI_ARGS}}" ]'
-        msg: "Version required. Usage: task push:release -- X.Y.Z"
-      - sh: "test -f {{.SOURCE}}"
-        msg: "Release notes not found: {{.SOURCE}}"
-    cmds:
-      - gh release create {{.VERSION}} --title "{{.VERSION}}" --notes-file {{.SOURCE}}
-
-  # ============================================================================
-  # Pre-commit hooks
-  # ============================================================================
-
-  pre-commit:
-    desc: Run pre-commit hooks on all files
-    cmds:
-      - uv run pre-commit run --all-files
-
-  pre-commit:setup:
-    desc: Install pre-commit hooks
-    cmds:
-      - uv run pre-commit install
-
-  pre-commit:update:
-    desc: Update pre-commit hooks to latest versions
-    cmds:
-      - uv run pre-commit autoupdate
-
-  pre-commit:uninstall:
-    desc: Uninstall pre-commit hooks
-    cmds:
-      - uv run pre-commit uninstall
-
-  # ============================================================================
-  # Documentation
-  #   docs:*     -> titanite framework docs (Zensical, zensical.toml)
-  #   reports:*  -> ICRC2023 survey-results reports (Quarto, reports/_quarto.yml)
-  # ============================================================================
-  docs:serve:
-    desc: "Serve the titanite docs locally (Zensical, http://localhost:8000)"
-    cmds:
-      - uv run zensical serve
-
-  docs:build:
-    desc: "Build the titanite docs (Zensical) into site/"
-    cmds:
-      - uv run zensical build --clean
-
-  reports:preview:
-    desc: "Preview the survey-results reports locally (Quarto)"
-    dir: reports
-    cmds:
-      - quarto preview
-
-  reports:render:
-    desc: "Render the survey-results reports (Quarto) into reports/_site/"
-    dir: reports
-    cmds:
-      - quarto render
-
-  docs:release:
-    desc: "Scaffold a new release note from template (Usage: task docs:release -- X.Y.Z)"
-    requires:
-      vars: [CLI_ARGS]
-    vars:
-      VERSION: "{{.CLI_ARGS}}"
-      SOURCE: "templates/release.md"
-      TARGET: "docs/releases/v{{.CLI_ARGS}}.md"
-    preconditions:
-      - sh: '[ -n "{{.CLI_ARGS}}" ]'
-        msg: "Version required. Usage: task docs:release -- X.Y.Z"
-      - sh: "[ ! -f {{.TARGET}} ]"
-        msg: "Release notes already exist: {{.TARGET}}"
-    cmds:
-      - cp {{.SOURCE}} {{.TARGET}}
-      - echo "Created {{.TARGET}}. Please edit the file to add release notes."
-
-  # ============================================================================
-  # Testing and Code Quality
-  # ============================================================================
-
   test:
     desc: "Run tests"
     cmds:
@@ -242,41 +49,7 @@ tasks:
       - uv run ruff check .
 
   # ============================================================================
-  # Version Management & Release
-  # ============================================================================
-  version:
-    desc: Show current version
-    cmds:
-      - git tag -l | sort -V | tail -n 1
-    silent: true
-
-  bump:check:
-    desc: Preview next version bump
-    cmds:
-      - uv run cz bump --check-consistency --changelog --dry-run
-
-  bump:auto:
-    desc: Bump version (auto-detect from commits)
-    cmds:
-      - uv run cz bump --check-consistency --changelog
-
-  bump:patch:
-    desc: Bump patch version (--increment patch)
-    cmds:
-      - uv run cz bump --check-consistency --changelog --increment patch
-
-  bump:minor:
-    desc: Bump minor version (--increment minor)
-    cmds:
-      - uv run cz bump --check-consistency --changelog --increment minor
-
-  bump:major:
-    desc: Bump major version (--increment major)
-    cmds:
-      - uv run cz bump --check-consistency --changelog --increment major
-
-  # ============================================================================
-  # Project Information & CLI
+  # Project information and CLI
   # ============================================================================
   info:
     desc: "Show project information"
@@ -289,6 +62,44 @@ tasks:
     desc: "Show CLI help"
     cmds:
       - uv run ti --help
+
+  # ============================================================================
+  # GitHub release
+  # The shared `push:release` (in templates/tasks/release.yml) uses glab and is
+  # not used here. Use `gh:release` for this GitHub project.
+  # Release procedure: task bump:check -> bump:auto (or bump:patch/minor/major)
+  #   -> docs:release -- X.Y.Z -> push:tags -> gh:release -- X.Y.Z
+  # ============================================================================
+  gh:release:
+    desc: "Create a GitHub release with release notes (Usage: task gh:release -- X.Y.Z)"
+    requires:
+      vars: [CLI_ARGS]
+    vars:
+      VERSION: "{{.CLI_ARGS}}"
+      SOURCE: "docs/releases/{{.RELEASE_PREFIX}}{{.CLI_ARGS}}.md"
+    preconditions:
+      - sh: '[ -n "{{.CLI_ARGS}}" ]'
+        msg: "Version required. Usage: task gh:release -- X.Y.Z"
+      - sh: 'test -f {{.SOURCE}}'
+        msg: "Release note not found: {{.SOURCE}}"
+    cmds:
+      - gh release create {{.VERSION}} --title "{{.RELEASE_PREFIX}}{{.VERSION}}" --notes-file {{.SOURCE}}
+
+  # ============================================================================
+  # Documentation: reports (Quarto, reports/_quarto.yml)
+  # Framework docs (docs:*) come from the shared file (Zensical, zensical.toml).
+  # ============================================================================
+  reports:preview:
+    desc: "Preview the survey-results reports locally (Quarto)"
+    dir: reports
+    cmds:
+      - quarto preview
+
+  reports:render:
+    desc: "Render the survey-results reports (Quarto) into reports/_site/"
+    dir: reports
+    cmds:
+      - quarto render
 
   # ============================================================================
   # Notebooks
