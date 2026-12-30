@@ -299,6 +299,10 @@ task nb:export                                      # Export to static HTML
 
 ## Development Workflow
 
+**Basic rule:** make changes on a branch, then open a PR to `main`.
+- For a small change, create a branch from `main` (`git switch -c <branch>`).
+- For a heavy change (long-running, parallel with other work, or touching many files), use a `git worktree` (see below).
+
 ### Git Worktree for Branch Development
 
 This project uses `git worktree` for isolated branch development to avoid conflicts and enable parallel development:
