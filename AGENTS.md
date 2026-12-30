@@ -26,7 +26,7 @@ task docs:serve
 
 ## Directory Structure
 
-- **`titanite/`** - Main Python package (cli.py, config.py, core.py, analysis.py, preprocess.py)
+- **`titanite/`** - Main Python package (cli.py, config.py, core/, analysis.py, preprocess.py)
 - **`tests/`** - Test suite with pytest configuration
 - **`sandbox/`** - Configuration file (config.toml) and CLI working directory
 - **`data/`** - Survey data. `downloaded/` (raw Google Forms exports, git-ignored), `private/` (individual-level pipeline output, git-ignored), `public/` (anonymized extract, committed)
@@ -58,13 +58,13 @@ Titanite is now a **pluggable survey processing framework**:
 - Main entry point via `ti` command (use `uv run ti`)
 - Commands operate from `sandbox/` directory with `config.toml`
 - Most commands support `--read_from`, `--write-dir`, `--load_from` parameters
-- **NEW**: `--plugin` option for dynamic schema selection (e.g., `--plugin plugins.icrc2023.ICRC2023Schema`)
+- `--plugin` option for dynamic schema selection (e.g., `--plugin plugins.icrc2023.ICRC2023Schema`)
 
 **Available CLI Commands:**
 
 - `ti config` - Show configuration (supports `--questions`, `--choices` flags)
 - `ti prepare` - Preprocess raw CSV data and generate prepared_data.csv
-  - **NEW**: `--plugin PLUGIN_NAME` option for dynamic schema selection
+  - `--plugin PLUGIN_NAME` option for dynamic schema selection
   - Example: `uv run ti prepare data.csv --plugin plugins.icrc2023.ICRC2023Schema`
   - Without `--plugin`: uses default backward-compatible workflow
 - `ti anonymize` - Build a publication-safe individual-level dataset from `prepared_data.csv`
@@ -466,7 +466,7 @@ uv run pytest --cov=titanite tests/
 ```
 
 **Current Coverage:**
-- 69 tests covering all framework components
+- Tests cover all framework components
 - Unit tests for schema, processor, security
 - Integration tests for real-world scenarios
 - Plugin-specific tests for ICRC2023Schema
@@ -476,7 +476,7 @@ uv run pytest --cov=titanite tests/
 - Always use `uv run` for command execution to ensure correct Python environment
 - Commands typically run from `sandbox/` directory where `config.toml` is located
 - Use `task` commands instead of manual workflows for consistency
-- **NEW**: Pre-commit hooks run automatically - commit may fail until issues are fixed
+- Pre-commit hooks run automatically - commit may fail until issues are fixed
   - Run `task pre-commit` locally before pushing to catch issues early
-- **NEW**: Plugin format is `plugins.package.ClassName` (e.g., `plugins.icrc2023.ICRC2023Schema`)
+- Plugin format is `plugins.package.ClassName` (e.g., `plugins.icrc2023.ICRC2023Schema`)
 - DataFrame modifications in SurveyProcessor use `.copy()` to avoid SettingWithCopyWarning
